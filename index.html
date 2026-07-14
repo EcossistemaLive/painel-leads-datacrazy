@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel de Leads — DataCrazy</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1216; --card:#171c22; --card2:#1e242c; --line:#2a323c;
+    --txt:#e7edf3; --muted:#93a1b0; --muted2:#6b7885;
+    --hot:#ef4444; --warm:#f59e0b; --cold:#3b82f6;
+    --ok:#22c55e; --accent:#8b5cf6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--txt);line-height:1.45;padding:28px 22px 60px}
+  .wrap{max-width:1280px;margin:0 auto}
+  header h1{font-size:26px;font-weight:700;letter-spacing:-.3px}
+  header .sub{color:var(--muted);font-size:14px;margin-top:6px}
+  .meta{color:var(--muted2);font-size:12px;margin-top:4px}
+
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:26px 0 8px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .kpi .n{font-size:26px;font-weight:700}
+  .kpi .l{font-size:12px;color:var(--muted);margin-top:3px}
+  .kpi.hot .n{color:var(--hot)} .kpi.warm .n{color:var(--warm)}
+  .kpi.cold .n{color:var(--cold)} .kpi.acc .n{color:var(--accent)}
+
+  .grid2{display:grid;grid-template-columns:320px 1fr;gap:16px;margin-top:22px;align-items:start}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .panel h3{font-size:14px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:14px}
+  .plano ol{list-style:none;counter-reset:s}
+  .plano li{counter-increment:s;position:relative;padding:9px 0 9px 34px;border-bottom:1px solid var(--line);font-size:13.5px}
+  .plano li:last-child{border-bottom:0}
+  .plano li::before{content:counter(s);position:absolute;left:0;top:8px;width:22px;height:22px;
+    background:var(--accent);color:#fff;border-radius:50%;font-size:12px;font-weight:700;
+    display:flex;align-items:center;justify-content:center}
+  .plano b{color:var(--txt)} .plano span{color:var(--muted)}
+
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 16px}
+  .chip{background:var(--card);border:1px solid var(--line);color:var(--muted);padding:7px 14px;
+    border-radius:999px;font-size:13px;cursor:pointer;transition:.15s}
+  .chip:hover{color:var(--txt)}
+  .chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
+  .lead{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);
+    border-radius:12px;padding:16px 17px;transition:.15s}
+  .lead:hover{border-color:var(--muted2)}
+  .lead.hot{border-left-color:var(--hot)}
+  .lead.warm{border-left-color:var(--warm)}
+  .lead.cold{border-left-color:var(--cold)}
+  .lead .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .lead .name{font-size:16px;font-weight:700}
+  .badges{display:flex;flex-direction:column;gap:5px;align-items:flex-end;flex-shrink:0}
+  .b{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .b.hot{background:rgba(239,68,68,.15);color:#fca5a5}
+  .b.warm{background:rgba(245,158,11,.15);color:#fcd34d}
+  .b.cold{background:rgba(59,130,246,.15);color:#93c5fd}
+  .b.pri-alta{background:rgba(139,92,246,.18);color:#c4b5fd}
+  .b.pri-media{background:rgba(148,163,184,.15);color:#cbd5e1}
+  .b.pri-resgate{background:rgba(148,163,184,.12);color:#94a3b8}
+  .fit{font-size:11px;color:var(--muted2);margin-top:2px;text-align:right}
+  .attrs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 10px}
+  .attr{background:var(--card2);border:1px solid var(--line);border-radius:7px;
+    padding:4px 8px;font-size:11.5px;color:var(--muted)}
+  .attr b{color:var(--txt);font-weight:600}
+  .rowline{font-size:12.5px;color:var(--muted);margin:6px 0}
+  .rowline b{color:#cdd7e1;font-weight:600}
+  .status{background:var(--card2);border-radius:8px;padding:9px 11px;font-size:12.5px;
+    color:var(--muted);margin:10px 0}
+  .status .who{color:var(--muted2);font-size:11px;margin-top:3px}
+  .next{border-top:1px dashed var(--line);padding-top:10px;margin-top:6px;font-size:13px}
+  .next .lbl{color:var(--accent);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  .next p{color:#dbe3ea;margin-top:4px}
+  .flag{display:inline-block;background:rgba(245,158,11,.15);color:#fcd34d;border-radius:6px;
+    padding:2px 7px;font-size:11px;font-weight:600;margin-top:8px}
+  .chartbox{position:relative;height:190px}
+  footer{color:var(--muted2);font-size:12px;margin-top:34px;border-top:1px solid var(--line);padding-top:16px}
+  @media(max-width:1000px){.kpis{grid-template-columns:repeat(3,1fr)}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Painel de Leads — Temperatura & Próximos Passos</h1>
+    <div class="sub">Análise de 13 leads · Origem: <b>LP Diagnóstico Estratégico</b> · CRM DataCrazy</div>
+    <div class="meta">Gerado em 14/07/2026 · Escala padrão · Dados extraídos via API DataCrazy (métricas, atividades e anotações do atendente)</div>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi hot"><div class="n" id="kHot">0</div><div class="l">🔥 Quentes</div></div>
+    <div class="kpi warm"><div class="n" id="kWarm">0</div><div class="l">🌡️ Mornos</div></div>
+    <div class="kpi cold"><div class="n" id="kCold">0</div><div class="l">❄️ Frios</div></div>
+    <div class="kpi"><div class="n" id="kNoContact">0</div><div class="l">Sem 1º contato</div></div>
+    <div class="kpi acc"><div class="n" id="kFit">0</div><div class="l">Alto fit (decisor)</div></div>
+    <div class="kpi acc"><div class="n" id="kUrg">0</div><div class="l">Com marco de urgência</div></div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel">
+      <h3>Distribuição de temperatura</h3>
+      <div class="chartbox"><canvas id="chart"></canvas></div>
+    </div>
+    <div class="panel plano">
+      <h3>Plano de ação sugerido (ordem de prioridade)</h3>
+      <ol id="plano"></ol>
+    </div>
+  </div>
+
+  <div class="filters" id="filters">
+    <span class="chip active" data-f="all">Todos</span>
+    <span class="chip" data-f="hot">🔥 Quentes</span>
+    <span class="chip" data-f="warm">🌡️ Mornos</span>
+    <span class="chip" data-f="cold">❄️ Frios</span>
+    <span class="chip" data-f="nocontact">Sem 1º contato</span>
+    <span class="chip" data-f="alta">Prioridade alta</span>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <footer>
+    <b>Como a temperatura foi definida (escala padrão):</b> 🔥 Quente = contato recente (&lt;7 dias) e lead engajado (respondeu). 🌡️ Morno = 7–30 dias, ou poucas tentativas / aguardando 1º contato. ❄️ Frio = &gt;30 dias sem contato, ou várias tentativas sem resposta / contato inválido.<br>
+    Nenhum lead está atualmente em diálogo ativo positivo, por isso não há leads "Quentes". A maior oportunidade está nos leads de alta intenção (preencheram o diagnóstico) que ainda não receberam o primeiro contato.
+  </footer>
+</div>
+
+<script>
+const LEADS = [
+ {name:"Rilza Carvalho", temp:"warm", pri:"alta", fit:"Alto", fitNote:"CEO · R$10–50M · decisora", contato:false, urg:true,
+  cargo:"CEO / Sócio principal", fat:"R$ 10–50M", dec:"Principal responsável", time:"21–100",
+  gargalo:"A empresa depende demais dela", momento:"Preciso que meus líderes cresçam p/ escalar", marco:"⚠️ Possível venda / entrada de investidor",
+  dias:16, ultimo:"—", status:"Sem primeiro contato registrado.", who:"", atendente:"—",
+  next:"PRIORIDADE MÁXIMA. Marco de M&A cria urgência real. Contatar hoje com ângulo 'preparar empresa e equipe para venda/investidor'.",
+  flag:""},
+ {name:"Wladmir", temp:"warm", pri:"alta", fit:"Alto", fitNote:"CEO · >R$50M · decisor", contato:false, urg:true,
+  cargo:"CEO / Sócio principal", fat:"Acima de R$ 50M", dec:"Principal responsável", time:"6–20",
+  gargalo:"A empresa depende demais dele", momento:"Sei que preciso sair da operação, mas não sei por onde começar", marco:"Expansão p/ novas unidades",
+  dias:13, ultimo:"—", status:"Sem primeiro contato registrado.", who:"", atendente:"—",
+  next:"Contato rápido — é o lead mais recente e de altíssimo fit (CEO >R$50M). Maior probabilidade de resposta.",
+  flag:"Lead mais recente não trabalhado"},
+ {name:"Sonia Paula Amorim", temp:"warm", pri:"alta", fit:"Alto", fitNote:"CEO · >R$50M · decisora", contato:false, urg:true,
+  cargo:"CEO / Sócio principal", fat:"Acima de R$ 50M", dec:"Principal responsável", time:"21–100",
+  gargalo:"Processos/operação não acompanham o crescimento", momento:"Revisitar estratégia p/ o próximo ciclo (expansão)", marco:"Expansão p/ novas unidades",
+  dias:16, ultimo:"—", status:"Sem primeiro contato registrado.", who:"", atendente:"—",
+  next:"1º contato prioritário (CEO >R$50M). Validar telefone antes — cadastro com dígito separado por espaço (61 98158-0919).",
+  flag:"Validar telefone"},
+ {name:"Irma Fernandes", temp:"warm", pri:"alta", fit:"Alto", fitNote:"CEO · R$10–50M · decisora", contato:false, urg:false,
+  cargo:"CEO / Sócio principal", fat:"R$ 10–50M", dec:"Principal responsável", time:"21–100",
+  gargalo:"A empresa depende demais dela", momento:"Preciso que meus líderes cresçam p/ escalar", marco:"Sem marco (estagnação incomoda)",
+  dias:26, ultimo:"—", status:"Sem primeiro contato registrado.", who:"", atendente:"—",
+  next:"Priorizar 1º contato — CEO de alto fit parada há 26 dias sem nenhuma abordagem. WhatsApp + e-mail hoje.",
+  flag:"26 dias sem contato"},
+ {name:"Silvia", temp:"warm", pri:"alta", fit:"Alto", fitNote:"CEO · >R$50M · decisora", contato:false, urg:false,
+  cargo:"CEO / Sócio principal", fat:"Acima de R$ 50M", dec:"Principal responsável", time:"21–100",
+  gargalo:"O time não sustenta pressão/crise sem ela", momento:"Preciso que meus líderes cresçam p/ escalar", marco:"Reestruturação",
+  dias:24, ultimo:"—", status:"Sem primeiro contato registrado.", who:"", atendente:"—",
+  next:"Confirmar qual registro é o correto e fazer 1º contato. Há 2 cadastros 'Silvia' no CRM — possível duplicidade a mesclar.",
+  flag:"2 cadastros 'Silvia' — confirmar/mesclar"},
+ {name:"Juliano Sacramento Mundim", temp:"warm", pri:"alta", fit:"Alto", fitNote:"CEO · R$10–50M · decisor", contato:false, urg:true,
+  cargo:"CEO / Sócio principal", fat:"R$ 10–50M", dec:"Principal responsável", time:"21–100",
+  gargalo:"Processos/operação não acompanham o crescimento", momento:"Preciso colocar ordem na casa: processos, metas, times", marco:"Reestruturação",
+  dias:20, ultimo:"—", status:"Sem primeiro contato registrado.", who:"", atendente:"—",
+  next:"1º contato com ângulo 'organização de processos, metas e times'. Fala exatamente da dor declarada.",
+  flag:""},
+ {name:"Vinícius Del Bianco", temp:"warm", pri:"alta", fit:"Alto", fitNote:"C-level · R$10–50M · decisor", contato:false, urg:true,
+  cargo:"Diretor(a) / C-level", fat:"R$ 10–50M", dec:"Principal responsável", time:"21–100",
+  gargalo:"Falta método p/ decidir os próximos 12–24 meses", momento:"Revisitar estratégia (expansão / exit)", marco:"Expansão p/ novas unidades",
+  dias:25, ultimo:"—", status:"Sem primeiro contato registrado. Nenhum negócio aberto vinculado no funil.", who:"", atendente:"—",
+  next:"1º contato + criar o negócio no pipeline (hoje não há oportunidade vinculada a ele).",
+  flag:"Sem negócio no funil"},
+ {name:"Raphael Melhado", temp:"warm", pri:"alta", fit:"Alto", fitNote:"CEO · R$10–50M · decisor", contato:false, urg:true,
+  cargo:"CEO / Sócio principal", fat:"R$ 10–50M", dec:"Principal responsável", time:"6–20",
+  gargalo:"A empresa depende demais dele", momento:"Preciso que meus líderes cresçam p/ escalar", marco:"Expansão p/ novas unidades",
+  dias:15, ultimo:"—", status:"Sem primeiro contato registrado.", who:"", atendente:"—",
+  next:"1º contato com ângulo 'sair da operação para poder expandir'. Fit e recência favoráveis.",
+  flag:""},
+ {name:"Martha Jádira Morais", temp:"warm", pri:"media", fit:"Alto", fitNote:"C-level · >R$50M", contato:true, urg:true,
+  cargo:"Diretor(a) / C-level", fat:"Acima de R$ 50M", dec:"Participa, não é a palavra final", time:"21–100",
+  gargalo:"A empresa depende demais dela", momento:"Sei que preciso sair da operação, mas não sei por onde começar", marco:"Reestruturação (cortes, fusão)",
+  dias:27, ultimo:"5 dias", status:"Só respondeu “oi, tudo bem” e sumiu. 2 follow-ups depois, sem resposta.", who:"Última anotação 09/07 · Mariana Evangelista", atendente:"Mariana Evangelista",
+  next:"Resgate: trocar o follow-up genérico por áudio curto de valor + convite para call de 15 min com horário definido. Se não responder em +2 toques, mover para nutrição.",
+  flag:"Esfriando — ainda recuperável"},
+ {name:"Joice", temp:"warm", pri:"media", fit:"Médio", fitNote:"Gerente · >R$50M · influenciadora", contato:false, urg:true,
+  cargo:"Gerente / Coordenador(a)", fat:"Acima de R$ 50M", dec:"Participa, não é a palavra final", time:"21–100",
+  gargalo:"Processos/operação não acompanham o crescimento", momento:"Preciso que meus líderes cresçam p/ escalar", marco:"Reestruturação",
+  dias:18, ultimo:"—", status:"Sem primeiro contato registrado.", who:"", atendente:"—",
+  next:"Qualificar e mapear o decisor (empresa >R$50M vale investigar). Tratar como influenciadora e nutrir.",
+  flag:""},
+ {name:"Esther Simone", temp:"warm", pri:"media", fit:"Médio", fitNote:"Gerente · >R$50M · baixa clareza", contato:false, urg:false,
+  cargo:"Gerente / Coordenador(a)", fat:"Acima de R$ 50M", dec:"Participa, não é a palavra final", time:"6–20",
+  gargalo:"Processos/operação não acompanham o crescimento", momento:"Ainda não tenho clareza suficiente", marco:"Sem marco (estagnação incomoda)",
+  dias:19, ultimo:"—", status:"Sem primeiro contato registrado.", who:"", atendente:"—",
+  next:"Qualificar: descobrir quem decide e o nível real de dor. Enviar conteúdo educativo antes de qualquer oferta (baixa maturidade).",
+  flag:""},
+ {name:"Isabelle Martins Ferreira Barros", temp:"cold", pri:"resgate", fit:"Alto", fitNote:"CEO / Sócia principal", contato:true, urg:false,
+  cargo:"CEO / Sócio principal", fat:"—", dec:"—", time:"—",
+  gargalo:"—", momento:"—", marco:"—",
+  dias:8, ultimo:"4 dias", status:"Várias tentativas de ligação sem sucesso — não atende e não responde às mensagens.", who:"Anotações 10/07 · Renato Carlyle", atendente:"Renato Carlyle",
+  next:"Trocar de canal: parar as ligações e enviar WhatsApp (texto + áudio curto) e e-mail (isabelle@iviver.org.br). Testar horário fora do comercial.",
+  flag:"Não responde a ligações"},
+ {name:"Ivo Filho", temp:"cold", pri:"resgate", fit:"Médio", fitNote:"Contato inválido", contato:true, urg:true,
+  cargo:"Outro", fat:"R$ 10–50M", dec:"Participa, não é a palavra final", time:"6–20",
+  gargalo:"Falta método p/ decidir os próximos 12–24 meses", momento:"Revisitar estratégia (expansão / exit)", marco:"Expansão p/ novas unidades",
+  dias:26, ultimo:"5 dias", status:"Nunca respondeu nem atendeu. As mensagens não chegam ao celular (contato inválido).", who:"Anotação 09/07 · Mariana Evangelista", atendente:"Mariana Evangelista",
+  next:"Validar o telefone; tentar e-mail (ivoregazifilho@gmail.com) e LinkedIn. Sem retorno por canal alternativo em 1 tentativa, arquivar.",
+  flag:"WhatsApp não entrega"},
+];
+
+const TEMP_LABEL={hot:"🔥 Quente",warm:"🌡️ Morno",cold:"❄️ Frio"};
+const PRI_LABEL={alta:"Prioridade alta",media:"Prioridade média",resgate:"Resgate"};
+
+// KPIs
+const c={hot:0,warm:0,cold:0};
+let noContact=0, hiFit=0, urg=0;
+LEADS.forEach(l=>{c[l.temp]++; if(!l.contato)noContact++; if(l.fit==="Alto")hiFit++; if(l.urg)urg++;});
+kHot.textContent=c.hot; kWarm.textContent=c.warm; kCold.textContent=c.cold;
+kNoContact.textContent=noContact; kFit.textContent=hiFit; kUrg.textContent=urg;
+
+// Plano
+const plano=[
+ ["Rilza Carvalho","marco de venda/investidor — urgência real, contatar hoje"],
+ ["Wladmir","lead mais recente + CEO >R$50M — alta chance de resposta"],
+ ["Sonia Paula Amorim","CEO >R$50M — validar telefone e contatar"],
+ ["Irma Fernandes","CEO parada há 26 dias sem qualquer contato"],
+ ["Silvia","CEO >R$50M — resolver duplicidade e contatar"],
+ ["Juliano · Vinícius · Raphael","CEOs/C-level de alto fit aguardando 1º contato"],
+ ["Martha Jádira","resgate com nova abordagem (áudio + horário de call)"],
+ ["Joice · Esther","qualificar (gerentes) e mapear o decisor"],
+ ["Isabelle Martins","trocar canal — parar ligações, usar WhatsApp/e-mail"],
+ ["Ivo Filho","validar contato; se inválido, arquivar"],
+];
+document.getElementById('plano').innerHTML=plano.map(p=>`<li><b>${p[0]}</b> — <span>${p[1]}</span></li>`).join('');
+
+// Chart
+new Chart(document.getElementById('chart'),{
+  type:'doughnut',
+  data:{labels:['Quentes','Mornos','Frios'],
+    datasets:[{data:[c.hot,c.warm,c.cold],
+      backgroundColor:['#ef4444','#f59e0b','#3b82f6'],borderColor:'#171c22',borderWidth:3}]},
+  options:{plugins:{legend:{labels:{color:'#93a1b0',padding:14,font:{size:13}}}},cutout:'62%'}
+});
+
+// Render cards
+function render(f){
+  const el=document.getElementById('cards'); el.innerHTML='';
+  LEADS.filter(l=> f==='all'||l.temp===f||(f==='nocontact'&&!l.contato)||(f==='alta'&&l.pri==='alta'))
+  .forEach(l=>{
+    const attrs=[['Cargo',l.cargo],['Faturamento',l.fat],['Decisão',l.dec],['Equipe',l.time]]
+      .filter(a=>a[1]&&a[1]!=='—').map(a=>`<span class="attr"><b>${a[0]}:</b> ${a[1]}</span>`).join('');
+    el.insertAdjacentHTML('beforeend',`
+      <div class="lead ${l.temp}">
+        <div class="top">
+          <div><div class="name">${l.name}</div>
+            <div class="fit">Fit ${l.fit} · ${l.fitNote}</div></div>
+          <div class="badges">
+            <span class="b ${l.temp}">${TEMP_LABEL[l.temp]}</span>
+            <span class="b pri-${l.pri}">${PRI_LABEL[l.pri]}</span>
+          </div>
+        </div>
+        <div class="attrs">${attrs}</div>
+        ${l.gargalo&&l.gargalo!=='—'?`<div class="rowline"><b>Gargalo:</b> ${l.gargalo}</div>`:''}
+        ${l.momento&&l.momento!=='—'?`<div class="rowline"><b>Momento:</b> ${l.momento}</div>`:''}
+        ${l.marco&&l.marco!=='—'?`<div class="rowline"><b>Marco:</b> ${l.marco}</div>`:''}
+        <div class="status">${l.status}
+          <div class="who">${l.contato?`${l.who} · há ${l.ultimo}`:`Criado há ${l.dias} dias · sem contato`}</div>
+        </div>
+        ${l.flag?`<span class="flag">⚑ ${l.flag}</span>`:''}
+        <div class="next"><span class="lbl">Próximo passo</span><p>${l.next}</p></div>
+      </div>`);
+  });
+}
+render('all');
+document.querySelectorAll('.chip').forEach(ch=>ch.addEventListener('click',()=>{
+  document.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));
+  ch.classList.add('active'); render(ch.dataset.f);
+}));
+</script>
+</body>
+</html>
